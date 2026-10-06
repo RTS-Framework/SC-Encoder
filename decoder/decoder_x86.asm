@@ -38,7 +38,7 @@ entry:
   jz skip_unshuffle                            {{iji}}
 
   // calculate the body address
-  call calc_body_addr
+  call get_eip
  flag_CEA:                                              {{iji}}
   add {{.Reg.ebp}}, body - flag_CEA + {{hex .OffsetT}}  {{iji}}
   add {{.Reg.ebp}}, {{hex .OffsetA}}                    {{iji}}
@@ -120,9 +120,10 @@ entry:
   popfd                                        {{iji}}
   popad                                        {{iji}}
 
+  // execute body
   jmp body                                     {{iji}}
 
-calc_body_addr:
+get_eip:
   pop  {{.Reg.ebp}}                            {{iji}}
   push {{.Reg.ebp}}                            {{iji}}
   ret                                          {{iji}}
