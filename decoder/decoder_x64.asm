@@ -44,9 +44,11 @@ entry:
   jz skip_unshuffle                            {{iji}}
 
   // calculate the body address
-  lea {{.Reg.rbp}}, [rip + body + {{hex .OffsetT}}]   {{iji}}
-  add {{.Reg.rbp}}, {{hex .OffsetA}}                  {{iji}}
-  sub {{.Reg.rbp}}, {{hex .OffsetS}}                  {{iji}}
+  call get_rip
+ flag_CEA:                                              {{iji}}
+  add {{.Reg.rbp}}, body - flag_CEA + {{hex .OffsetT}}  {{iji}}
+  add {{.Reg.rbp}}, {{hex .OffsetA}}                    {{iji}}
+  sub {{.Reg.rbp}}, {{hex .OffsetS}}                    {{iji}}
 
   // unshuffle shellcode body
  loop_unshuffle:
@@ -115,6 +117,14 @@ entry:
   pop {{.Reg.rcx}}                             {{iji}}
   pop {{.Reg.rbx}}                             {{iji}}
   pop {{.Reg.rax}}                             {{iji}}
+
+  // execute body
+  jmp body                                     {{iji}}
+
+get_rip:
+  pop  {{.Reg.rbp}}                            {{iji}}
+  push {{.Reg.rbp}}                            {{iji}}
+  ret                                          {{iji}}
 
 body:
   // loader or raw shellcode
