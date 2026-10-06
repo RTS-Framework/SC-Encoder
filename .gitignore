@@ -26,3 +26,9 @@ go.work.sum
 
 # Ignore JetBrains GoLand
 .idea
+
+# Ignore Visual Studio 2022
+mutator/.vs
+mutator/mutator
+mutator/Release
+mutator/x64
