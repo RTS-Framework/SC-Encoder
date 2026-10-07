@@ -16,13 +16,9 @@ typedef _Bool bool;
 
 #define NULL ((void*)0)
 
-void  mutate(byte* data, uint dataLen, byte* key, uint keyLen);
+bool  mutate(byte* data, uint dataLen, byte* key, uint keyLen);
+bool  base64_decode(byte* data, uint len);
 void* mem_init(void* ptr, uint num);
-
-uint Base64_Decode(byte* src, uint len, void* dst);
-static void Base64_generateTable(byte enc[64], byte dec[256]);
-
-
 
 // prevent incorrect optimization of the number of parameters
 #pragma comment(linker, "/ENTRY:EntryMain")
@@ -34,124 +30,36 @@ uint EntryMain() {
 
 // core methods for the mutator stub.
 __declspec(noinline)
- void mutate(byte* data, uint dataLen, byte* key, uint keyLen)
+bool mutate(byte* data, uint dataLen, byte* key, uint keyLen)
 {
+
 
 }
 
-uint base64_Decode(byte* src, uint len, void* dst)
+bool base64_decode(byte* data, uint len)
 {
     if ((len & 3) != 0)
     {
-        return (uint)(-1);
+        return false;
     }
 
+    // calculate output length
     uint outLen = (len / 4) * 3;
     if (len != 0)
     {
-        if (src[len - 1] == '=')
+        if (data[len - 1] == '=')
         {
             outLen--;
         }
-        if (src[len - 2] == '=')
+        if (data[len - 2] == '=')
         {
             outLen--;
         }
-    }
-    if (dst == NULL)
-    {
-        return outLen;
     }
 
-    byte enc[64];
+    // generate table
     byte dec[256];
-    mem_init(enc, sizeof(enc));
     mem_init(dec, sizeof(dec));
-    Base64_generateTable(enc, dec);
-
-    byte* out = (byte*)dst;
-    uint i = 0;
-    uint j = 0;
-
-    bool success = true;
-    while (i < len)
-    {
-        if (src[i + 0] == '=' || src[i + 1] == '=')
-        {
-            success = false;
-            break;
-        }
-        if (src[i + 2] == '=' && src[i + 3] != '=')
-        {
-            success = false;
-            break;
-        }
-        if ((src[i + 2] == '=' || src[i + 3] == '=') && (i + 4 != len))
-        {
-            success = false;
-            break;
-        }
-
-        byte a = dec[src[i + 0]];
-        byte b = dec[src[i + 1]];
-        byte c = dec[src[i + 2]];
-        byte d = dec[src[i + 3]];
-        if (src[i + 2] == '=')
-        {
-            c = 0;
-        }
-        if (src[i + 3] == '=')
-        {
-            d = 0;
-        }
-
-        if (a == 0xFF || b == 0xFF)
-        {
-            success = false;
-            break;
-        }
-        if (src[i + 2] != '=' && c == 0xFF)
-        {
-            success = false;
-            break;
-        }
-        if (src[i + 3] != '=' && d == 0xFF)
-        {
-            success = false;
-            break;
-        }
-
-        uint v = ((uint)a << 18) | ((uint)b << 12) | ((uint)c << 6) | d;
-        if (j < outLen)
-        {
-            out[j++] = (byte)(v >> 16);
-        }
-        if (j < outLen)
-        {
-            out[j++] = (byte)(v >> 8);
-        }
-        if (j < outLen)
-        {
-            out[j++] = (byte)(v >> 0);
-        }
-        i += 4;
-    }
-
-    // erase data in the large stack
-    mem_init(enc, sizeof(enc));
-    mem_init(dec, sizeof(dec));
-
-    if (!success)
-    {
-        return (uint)(-1);
-    }
-    return outLen;
-}
-
-// merge two tables to one function for reduce code size.
-#pragma optimize("", off)
-static void base64_generateTable(byte enc[64], byte dec[256])
-{
     for (uint i = 0; i < 256; i++)
     {
         dec[i] = 0xFF;
@@ -162,20 +70,102 @@ static void base64_generateTable(byte enc[64], byte dec[256])
         if (i < 26)
         {
             c = (byte)('A' + i);
-        } else if (i < 52) {
+        }
+        else if (i < 52) {
             c = (byte)('a' + (i - 26));
-        } else if (i < 62) {
+        }
+        else if (i < 62) {
             c = (byte)('0' + (i - 52));
-        } else if (i == 62) {
+        }
+        else if (i == 62) {
             c = '+';
-        } else {
+        }
+        else {
             c = '/';
         }
-        enc[i] = c;
         dec[c] = (byte)i;
     }
+
+    // decode base64 data
+    uint i = 0;
+    uint j = 0;
+    bool success = true;
+    while (i < len)
+    {
+        if (data[i + 0] == '=' || data[i + 1] == '=')
+        {
+            success = false;
+            break;
+        }
+        if (data[i + 2] == '=' && data[i + 3] != '=')
+        {
+            success = false;
+            break;
+        }
+        if ((data[i + 2] == '=' || data[i + 3] == '=') && (i + 4 != len))
+        {
+            success = false;
+            break;
+        }
+
+        byte a = dec[data[i + 0]];
+        byte b = dec[data[i + 1]];
+        byte c = dec[data[i + 2]];
+        byte d = dec[data[i + 3]];
+        if (data[i + 2] == '=')
+        {
+            c = 0;
+        }
+        if (data[i + 3] == '=')
+        {
+            d = 0;
+        }
+
+        if (a == 0xFF || b == 0xFF)
+        {
+            success = false;
+            break;
+        }
+        if (data[i + 2] != '=' && c == 0xFF)
+        {
+            success = false;
+            break;
+        }
+        if (data[i + 3] != '=' && d == 0xFF)
+        {
+            success = false;
+            break;
+        }
+
+        // clean encoded data
+        data[i + 0] = 0;
+        data[i + 1] = 0;
+        data[i + 2] = 0;
+        data[i + 3] = 0;
+
+        // write decoded data
+        uint v = ((uint)a << 18) | ((uint)b << 12) | ((uint)c << 6) | d;
+        if (j < outLen)
+        {
+            data[j++] = (byte)(v >> 16);
+        }
+        if (j < outLen)
+        {
+            data[j++] = (byte)(v >> 8);
+        }
+        if (j < outLen)
+        {
+            data[j++] = (byte)(v >> 0);
+        }
+
+        // update pointer
+        i += 4;
+    }
+
+    // erase data in the large stack
+    mem_init(dec, sizeof(dec));
+    return success;
 }
-#pragma optimize("", on)
 
 #pragma optimize("", off)
 void* mem_init(void* ptr, uint num)
