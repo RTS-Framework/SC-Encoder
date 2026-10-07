@@ -1,39 +1,62 @@
-#pragma warning(disable: 4255)
-#pragma warning(disable: 4711)
+#include "c_types.h"
+#include "win_types.h"
+#include "dll_kernel32.h"
 
-#ifdef _WIN64
-  typedef unsigned long long uint;
-#elif _WIN32
-  typedef unsigned long uint;
-#endif
-typedef unsigned char uint8;
-typedef uint8 byte;
+// define imported procedure from kernel32.dll
+__declspec(dllimport)
+HMODULE __stdcall CreateFileA(
+    LPCSTR lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
+    POINTER lpSecurityAttributes, DWORD dwCreationDisposition,
+    DWORD dwFlagsAndAttributes, HANDLE hTemplateFile
+);
 
-typedef _Bool bool;
+__declspec(dllimport)
+BOOL __stdcall WriteFile(
+    HANDLE hFile, LPCVOID lpBuffer, DWORD nNumberOfBytesToWrite,
+    DWORD* lpNumberOfBytesWritten, POINTER lpOverlapped
+);
 
-#define true  1
-#define false 0
-
-#define NULL ((void*)0)
-
-bool  mutate(byte* data, uint dataLen, byte* key, uint keyLen);
+bool  mutator(byte* data, uint dataLen, byte* key, uint keyLen);
 bool  base64_decode(byte* data, uint len);
 void* mem_init(void* ptr, uint num);
+void  epilogue();
 
-// prevent incorrect optimization of the number of parameters
+// core method for dump mutator
 #pragma comment(linker, "/ENTRY:EntryMain")
-uint EntryMain() {
+uint EntryMain()
+{
+#ifdef _WIN64
+    LPSTR path = "mutator_x64.bin";
+#elif _WIN32
+    LPSTR path = "mutator_x86.bin";
+#endif
+    HANDLE hFile = CreateFileA(
+        path, GENERIC_WRITE, 0, NULL,
+        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL
+    );
+    if (hFile == INVALID_HANDLE_VALUE)
+    {
+        return 1;
+    }
 
-
-
+    uintptr begin = (uintptr)(&mutator);
+    uintptr end   = (uintptr)(&epilogue);
+    uintptr size  = end - begin;
+    if (!WriteFile(hFile, (void*)begin, (DWORD)size, NULL, NULL))
+    {
+        return 2;
+    }
+    return 0;
 }
 
 // core methods for the mutator stub.
 __declspec(noinline)
-bool mutate(byte* data, uint dataLen, byte* key, uint keyLen)
+bool mutator(byte* data, uint dataLen, byte* key, uint keyLen)
 {
-
-
+    // reserved arguments for method
+    (void)key;
+    (void)keyLen;
+    return base64_decode(data, dataLen);
 }
 
 bool base64_decode(byte* data, uint len)
@@ -170,10 +193,6 @@ bool base64_decode(byte* data, uint len)
 #pragma optimize("", off)
 void* mem_init(void* ptr, uint num)
 {
-    if (num == 0)
-    {
-        return ptr;
-    }
     byte* p = (byte*)ptr;
     for (uint i = 0; i < num; i++)
     {
@@ -188,7 +207,7 @@ void* mem_init(void* ptr, uint num)
 
 #pragma warning(push)
 #pragma warning(disable: 4189)
-static void epilogue()
+void epilogue()
 {
     byte var = 1;
     return;
