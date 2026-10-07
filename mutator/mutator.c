@@ -16,10 +16,13 @@ BOOL __stdcall WriteFile(
     DWORD* lpNumberOfBytesWritten, POINTER lpOverlapped
 );
 
-bool  mutator(byte* data, uint dataLen, byte* key, uint keyLen);
-bool  base64_decode(byte* data, uint len);
+bool base64_decode(byte* data, uint len);
+
+bool mutator(byte* data, uint dataLen, byte* key, uint keyLen);
+void epilogue();
+
 void* mem_init(void* ptr, uint num);
-void  epilogue();
+void* mem_set(void* ptr, byte val, uint num);
 
 // core method for dump mutator
 #pragma comment(linker, "/ENTRY:EntryMain")
@@ -82,11 +85,7 @@ bool base64_decode(byte* data, uint len)
 
     // generate table
     byte dec[256];
-    mem_init(dec, sizeof(dec));
-    for (uint i = 0; i < 256; i++)
-    {
-        dec[i] = 0xFF;
-    }
+    mem_set(dec, 0xFF, sizeof(dec));
     for (uint i = 0; i < 64; i++)
     {
         byte c;
@@ -193,10 +192,24 @@ bool base64_decode(byte* data, uint len)
 #pragma optimize("", off)
 void* mem_init(void* ptr, uint num)
 {
+    if (num == 0)
+    {
+        return ptr;
+    }
+    return mem_set(ptr, 0, num);
+}
+
+// prevent link to the internal function "memset"
+void* mem_set(void* ptr, byte val, uint num)
+{
+    if (num == 0)
+    {
+        return ptr;
+    }
     byte* p = (byte*)ptr;
     for (uint i = 0; i < num; i++)
     {
-        p[i] = 0;
+        p[i] = val;
     }
     return ptr;
 }
