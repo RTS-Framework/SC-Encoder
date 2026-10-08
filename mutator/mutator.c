@@ -29,9 +29,9 @@ void* mem_set(void* ptr, byte val, uint num);
 uint EntryMain()
 {
 #ifdef _WIN64
-    LPSTR path = "mutator_x64.bin";
+    LPSTR path = "dist/mutator_x64.bin";
 #elif _WIN32
-    LPSTR path = "mutator_x86.bin";
+    LPSTR path = "dist/mutator_x86.bin";
 #endif
     HANDLE hFile = CreateFileA(
         path, GENERIC_WRITE, 0, NULL,
