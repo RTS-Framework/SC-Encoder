@@ -74,6 +74,12 @@ type Options struct {
 	// specify the x64 loader template.
 	LoaderX64 string `toml:"loader_x64" json:"loader_x64"`
 
+	// specify the x86 mutator instruction.
+	MutatorX86 []byte `toml:"mutator_x86" json:"mutator_x86"`
+
+	// specify the x64 mutator instruction.
+	MutatorX64 []byte `toml:"mutator_x64" json:"mutator_x64"`
+
 	// specify the x86 junk code templates.
 	JunkCodeX86 []string `toml:"junk_code_x86" json:"junk_code_x86"`
 
