@@ -10,7 +10,7 @@ import (
 // just for prevent [import _ "embed"] :)
 var _ embed.FS
 
-// The role of the shellcode loader is used to execute the shellcode
+// The role of the loader is used to recover and execute the shellcode
 // without destroying the CPU context, erase the loader before execution
 // and erase the shellcode after execution.
 var (
@@ -25,17 +25,11 @@ type loaderCtx struct {
 	SaveContext    []byte
 	RestoreContext []byte
 
-	StubKey any
+	MutatorStub []byte
+	KeyStub     []byte
 
-	DecoderStub   []byte
-	EraserStub    []byte
-	CryptoKeyStub []byte
-
-	CryptoKeyLen int
-	ShellcodeLen int
-	EraserLen    int
-
-	EraseShellcode bool
+	BodySize  int
+	EraseBody bool
 }
 
 func (enc *Encoder) addLoader(shellcode []byte) ([]byte, error) {
@@ -49,7 +43,7 @@ func (enc *Encoder) addLoader(shellcode []byte) ([]byte, error) {
 	case 64:
 		loader = enc.getLoaderX64()
 	}
-	asm, sc, err := enc.buildLoader(loader, shellcode)
+	asm, body, err := enc.buildLoader(loader, shellcode)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +51,7 @@ func (enc *Encoder) addLoader(shellcode []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(inst, sc...), nil
+	return append(inst, body...), nil
 }
 
 func (enc *Encoder) buildLoader(loader string, shellcode []byte) (string, []byte, error) {
@@ -66,42 +60,39 @@ func (enc *Encoder) buildLoader(loader string, shellcode []byte) (string, []byte
 		"db":  toDB,
 		"hex": toHex,
 		"iji": enc.insertJunkInst,
+		"ijs": enc.insertJunkInstShort,
 	}).Parse(loader)
 	if err != nil {
 		return "", nil, fmt.Errorf("invalid loader template: %s", err)
+	}
+	// select mutator
+	var mutator []byte
+	switch enc.arch {
+	case 32:
+		mutator = enc.getMutatorX86()
+	case 64:
+		mutator = enc.getMutatorX64()
 	}
 	// append instructions for "IV" about encoder
 	shellcode = append(enc.buildJunkInst(false), shellcode...)
 	// append instructions to tail for prevent brute-force
 	tail := enc.randBytes(64 + len(shellcode)/40)
 	shellcode = append(shellcode, tail...)
-	// generate crypto key for shellcode decoder
-	cryptoKey := enc.randBytes(32)
-	var (
-		stubKey   any
-		eraserLen int
-	)
-	switch enc.arch {
-	case 32:
-		stubKey = enc.rand.Uint32()
-		// eraserLen = len(eraserX86) + enc.rand.Intn(len(cryptoKey))
-		shellcode = encrypt32(shellcode, cryptoKey)
-	case 64:
-		stubKey = enc.rand.Uint64()
-		// eraserLen = len(eraserX64) + enc.rand.Intn(len(cryptoKey))
-		shellcode = encrypt64(shellcode, cryptoKey)
+	// generate key for mutator
+	keySize := enc.opts.KeySize
+	if keySize == 0 {
+		keySize = DefaultKeySize
 	}
-	enc.key = cryptoKey
-	enc.stubKey = stubKey
+	key := enc.randBytes(int(keySize))
+	// mutate raw shellcode with key
+	body := enc.mutate(shellcode, key)
+	// build loader context for template
 	ctx := loaderCtx{
-		StubKey:        stubKey,
-		DecoderStub:    enc.decoderStub(),
-		EraserStub:     enc.eraserStub(),
-		CryptoKeyStub:  enc.cryptoKeyStub(),
-		CryptoKeyLen:   len(cryptoKey),
-		ShellcodeLen:   len(shellcode),
-		EraserLen:      eraserLen,
-		EraseShellcode: enc.opts.EraseInst,
+		MutatorStub: mutator,
+		KeyStub:     key,
+
+		BodySize:  len(body),
+		EraseBody: enc.opts.EraseInst,
 	}
 	if enc.opts.SaveContext {
 		ctx.SaveContext = enc.saveContext()
@@ -113,7 +104,7 @@ func (enc *Encoder) buildLoader(loader string, shellcode []byte) (string, []byte
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to build loader source: %s", err)
 	}
-	return buf.String(), shellcode, nil
+	return buf.String(), body, nil
 }
 
 func (enc *Encoder) getLoaderX86() string {
