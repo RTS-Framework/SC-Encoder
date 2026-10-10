@@ -17,8 +17,8 @@ entry:
   // decode instructions in stub and erase them
   call decode_stubs
   call decode_shellcode
-  call erase_decoder_stub
-  call erase_crypto_key_stub
+  call erase_mutator_stub
+  call erase_key_stub
 
   // erase useless functions and entry
  flag_eraser_1:
@@ -72,7 +72,7 @@ entry:
 
   // erase the eraser stub
   lea rdi, [rbx + eraser_stub]       {{iji}}
-  lea rsi, [rbx + crypto_key_stub]   {{iji}}
+  lea rsi, [rbx + key_stub]          {{iji}}
   // prevent appear three 0x00
   xor ecx, ecx                       {{iji}}
   add cx, {{hex .EraserLen}}         {{iji}}
@@ -101,48 +101,48 @@ mini_xor:
 decode_stubs:
   mov r8, {{hex .StubKey}}
 
-  lea rcx, [rbx + decoder_stub]
-  mov rdx, eraser_stub - decoder_stub
+  lea rcx, [rbx + mutator_stub]
+  mov rdx, eraser_stub - mutator_stub
   call mini_xor
 
   lea rcx, [rbx + eraser_stub]
-  mov rdx, crypto_key_stub - eraser_stub
+  mov rdx, key_stub - eraser_stub
   call mini_xor
 
-  lea rcx, [rbx + crypto_key_stub]
-  mov rdx, shellcode_stub - crypto_key_stub
+  lea rcx, [rbx + key_stub]
+  mov rdx, shellcode_stub - key_stub
   call mini_xor
   ret
 
 decode_shellcode:
   lea rcx, [rbx + shellcode_stub]
   mov rdx, {{hex .ShellcodeLen}}
-  lea r8, [rbx + crypto_key_stub]
+  lea r8, [rbx + key_stub]
   mov r9, {{hex .CryptoKeyLen}}
   sub rsp, 0x40
-  call decoder_stub
+  call mutator_stub
   add rsp, 0x40
   ret
 
-erase_decoder_stub:
-  lea rcx, [rbx + decoder_stub]
-  mov rdx, eraser_stub - decoder_stub
+erase_mutator_stub:
+  lea rcx, [rbx + mutator_stub]
+  mov rdx, eraser_stub - mutator_stub
   call eraser_stub
   ret
 
-erase_crypto_key_stub:
-  lea rcx, [rbx + crypto_key_stub]
-  mov rdx, shellcode_stub - crypto_key_stub
+erase_key_stub:
+  lea rcx, [rbx + key_stub]
+  mov rdx, shellcode_stub - key_stub
   call eraser_stub
   ret
 
-decoder_stub:
-  {{db .DecoderStub}}                {{iji}}
+mutator_stub:
+  {{db .MutatorStub}}                {{iji}}
 
 eraser_stub:
   {{db .EraserStub}}                 {{iji}}
 
-crypto_key_stub:
-  {{db .CryptoKeyStub}}              {{iji}}
+key_stub:
+  {{db .KeyStub}}                    {{iji}}
 
 shellcode_stub:
