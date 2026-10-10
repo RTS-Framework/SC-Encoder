@@ -13,6 +13,9 @@ import (
 	"github.com/For-ACGN/go-keystone"
 )
 
+// DefaultKeySize is the key size that will be generated for mutator.
+const DefaultKeySize = 32
+
 // Encoder is a simple shellcode encoder.
 type Encoder struct {
 	rand *rand.Rand
@@ -24,13 +27,12 @@ type Encoder struct {
 	// context arguments
 	arch int
 	opts *Options
-	key  []byte
-
-	// stub key for xor stubs
-	stubKey any
 
 	// save and restore context
 	contextSeq []int
+
+	// returned context data
+	ctx *Context
 
 	mu sync.Mutex
 }
@@ -38,10 +40,10 @@ type Encoder struct {
 // Options contains options about encode shellcode.
 type Options struct {
 	// the number of iterator about decoder, if it is zero, it will be random.
-	NumIterate int `toml:"num_iterate" json:"num_iterate"`
+	NumIterate uint `toml:"num_iterate" json:"num_iterate"`
 
 	// the size of the junk instruction at tail.
-	NumTailInst int `toml:"num_tail_inst" json:"num_tail_inst"`
+	NumTailInst uint `toml:"num_tail_inst" json:"num_tail_inst"`
 
 	// only use the decoder, not use the loader for enable more feature.
 	MinifyMode bool `toml:"minify_mode" json:"minify_mode"`
@@ -61,6 +63,9 @@ type Options struct {
 
 	// specify a random seed for encoder.
 	RandSeed int64 `toml:"rand_seed" json:"rand_seed"`
+
+	// specify key size for loader and mutator.
+	KeySize uint `toml:"key_size" json:"key_size"`
 
 	// specify the x86 decoder template.
 	DecoderX86 string `toml:"decoder_x86" json:"decoder_x86"`
@@ -92,9 +97,11 @@ type Context struct {
 	Output  []byte `json:"output"`
 	Size    uint32 `json:"size"`
 	Seed    int64  `json:"seed"`
+	Key     string `json:"key"`
 	NumIter int    `json:"num_iter"`
 	Decoder string `json:"decoder"`
 	Loader  string `json:"loader"`
+	Mutator string `json:"mutator"`
 }
 
 // NewEncoder is used to create a simple shellcode encoder.
@@ -156,6 +163,10 @@ func (enc *Encoder) Encode(shellcode []byte, arch int, opts *Options) (ctx *Cont
 		seed = seed & 0x7FFFFFFFFFFFFFFF
 	}
 	enc.rand.Seed(seed)
+	// build encode context for test and debug
+	ctx = &Context{
+		Seed: seed,
+	}
 	// encode the raw shellcode and add loader
 	output, err := enc.addLoader(shellcode)
 	if err != nil {
@@ -167,13 +178,14 @@ func (enc *Encoder) Encode(shellcode []byte, arch int, opts *Options) (ctx *Cont
 		return nil, err
 	}
 	// iterate the encoding of the pre-decoder and part of the shellcode
-	numIter := opts.NumIterate
+	numIter := int(opts.NumIterate)
 	if numIter < 1 {
 		numIter = 2 + enc.rand.Intn(4)
 	}
 	if opts.NoIterator {
 		numIter = 0
 	}
+	ctx.NumIter = numIter
 	for i := 0; i < numIter; i++ {
 		output, err = enc.addDecoder(output)
 		if err != nil {
@@ -187,16 +199,12 @@ func (enc *Encoder) Encode(shellcode []byte, arch int, opts *Options) (ctx *Cont
 		output = append(output, enc.randBytes(size)...)
 	}
 	// append garbage data to tail for prevent brute-force
-	output = append(output, enc.randBytes(opts.NumTailInst)...)
+	output = append(output, enc.randBytes(int(opts.NumTailInst))...)
 	// append garbage data to the output shellcode prefix
 	output = append(enc.buildJunkInst(false), output...)
-	// build encode context for test and debug
-	ctx = &Context{
-		Output:  output,
-		Size:    uint32(len(output)),
-		Seed:    seed,
-		NumIter: numIter,
-	}
+	// update context
+	ctx.Output = output
+	ctx.Size = uint32(len(output))
 	return ctx, nil
 }
 
