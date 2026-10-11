@@ -132,7 +132,10 @@ func (enc *Encoder) buildDecoder(decoder string, input []byte) (string, []byte, 
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to build decoder source: %s", err)
 	}
-	return buf.String(), body, nil
+	decoder = buf.String()
+	// update context
+	enc.ctx.Decoder = decoder
+	return decoder, body, nil
 }
 
 func (enc *Encoder) getDecoderX86() string {

@@ -30,9 +30,7 @@ func TestEncoder(t *testing.T) {
 		require.NoError(t, err)
 
 		opts := &Options{
-			EraseInst:  true,
-			NoIterator: true,
-			NoJunkCode: true,
+			SelfErasing: true,
 		}
 		ctx, err := encoder.Encode(shellcode, 32, opts)
 		require.NoError(t, err)
@@ -76,9 +74,7 @@ func TestEncoder(t *testing.T) {
 		require.NoError(t, err)
 
 		opts := &Options{
-			EraseInst:  true,
-			NoIterator: true,
-			NoJunkCode: true,
+			SelfErasing: true,
 		}
 		ctx, err := encoder.Encode(shellcode, 64, opts)
 		require.NoError(t, err)
@@ -205,7 +201,7 @@ func TestSpecificSeed(t *testing.T) {
 
 		opts := &Options{
 			SaveContext: true,
-			EraseInst:   true,
+			SelfErasing: true,
 		}
 
 		encoder1 := NewEncoder()
@@ -246,7 +242,7 @@ func TestSpecificSeed(t *testing.T) {
 
 		opts := &Options{
 			SaveContext: true,
-			EraseInst:   true,
+			SelfErasing: true,
 			RandSeed:    1234,
 		}
 
@@ -285,7 +281,7 @@ func TestSpecificSeed(t *testing.T) {
 
 		opts := &Options{
 			SaveContext: true,
-			EraseInst:   true,
+			SelfErasing: true,
 			RandSeed:    1234,
 		}
 
@@ -329,7 +325,7 @@ func TestEncoderFuzz(t *testing.T) {
 
 		opts := &Options{
 			SaveContext: true,
-			EraseInst:   true,
+			SelfErasing: true,
 		}
 
 		for i := 0; i < 100; i++ {
@@ -368,7 +364,7 @@ func TestEncoderFuzz(t *testing.T) {
 
 		opts := &Options{
 			SaveContext: true,
-			EraseInst:   true,
+			SelfErasing: true,
 		}
 
 		for i := 0; i < 100; i++ {
