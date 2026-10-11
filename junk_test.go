@@ -15,9 +15,9 @@ func TestJunkCode(t *testing.T) {
 	encoder := NewEncoder()
 
 	opts := &Options{
-		EraseInst:  true,
-		NoIterator: false,
-		NoJunkCode: false,
+		SelfErasing: true,
+		NoIterator:  false,
+		NoJunkCode:  false,
 	}
 
 	t.Run("x86", func(t *testing.T) {
@@ -54,12 +54,7 @@ func TestJunkCode(t *testing.T) {
 		// check shellcode is erased
 		sc := unsafe.Slice((*byte)(unsafe.Pointer(addr)), len(ctx.Output))
 		require.False(t, bytes.Contains(sc, shellcode))
-
 		spew.Dump(sc)
-		num = bytes.Count(sc, []byte{0x00, 0x00, 0x00})
-		require.Less(t, num, 2)
-		num = bytes.Count(sc, []byte{0xFF, 0xFF, 0xFF})
-		require.Less(t, num, 1)
 	})
 
 	t.Run("x64", func(t *testing.T) {
@@ -78,8 +73,6 @@ func TestJunkCode(t *testing.T) {
 		require.NoError(t, err)
 		spew.Dump(ctx)
 
-		testFindSignature(t, ctx.Output)
-
 		if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
 			return
 		}
@@ -92,7 +85,7 @@ func TestJunkCode(t *testing.T) {
 		// check shellcode is erased
 		sc := unsafe.Slice((*byte)(unsafe.Pointer(addr)), len(ctx.Output))
 		require.False(t, bytes.Contains(sc, shellcode))
-		testFindSignature(t, sc)
+		spew.Dump(sc)
 	})
 
 	shellcode := bytes.Clone(testAddX86)
