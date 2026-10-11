@@ -3,6 +3,7 @@ package encoder
 import (
 	"bytes"
 	"embed"
+	"encoding/hex"
 	"fmt"
 	"text/template"
 )
@@ -65,7 +66,7 @@ func (enc *Encoder) buildLoader(loader string, shellcode []byte) (string, []byte
 	if err != nil {
 		return "", nil, fmt.Errorf("invalid loader template: %s", err)
 	}
-	// select mutator
+	// select mutator for match arch
 	var mutator []byte
 	switch enc.arch {
 	case 32:
@@ -92,7 +93,7 @@ func (enc *Encoder) buildLoader(loader string, shellcode []byte) (string, []byte
 		KeyStub:     key,
 
 		BodySize:  len(body),
-		EraseBody: enc.opts.EraseInst,
+		EraseBody: enc.opts.SelfErasing,
 	}
 	if enc.opts.SaveContext {
 		ctx.SaveContext = enc.saveContext()
@@ -104,7 +105,11 @@ func (enc *Encoder) buildLoader(loader string, shellcode []byte) (string, []byte
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to build loader source: %s", err)
 	}
-	return buf.String(), body, nil
+	loader = buf.String()
+	// update context
+	enc.ctx.Key = hex.EncodeToString(key)
+	enc.ctx.Loader = loader
+	return loader, body, nil
 }
 
 func (enc *Encoder) getLoaderX86() string {
