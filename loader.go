@@ -27,9 +27,14 @@ type loaderCtx struct {
 	RestoreContext []byte
 
 	MutatorStub []byte
+	EraserStub  []byte
 	KeyStub     []byte
 
-	BodySize  int
+	MutatorSize int
+	EraserSize  int
+	KeySize     int
+	BodySize    int
+
 	EraseBody bool
 }
 
@@ -66,13 +71,18 @@ func (enc *Encoder) buildLoader(loader string, shellcode []byte) (string, []byte
 	if err != nil {
 		return "", nil, fmt.Errorf("invalid loader template: %s", err)
 	}
-	// select mutator for match arch
-	var mutator []byte
+	// select mutator and eraser
+	var (
+		mutator []byte
+		eraser  []byte
+	)
 	switch enc.arch {
 	case 32:
 		mutator = enc.getMutatorX86()
+		eraser = enc.getEraserX86()
 	case 64:
 		mutator = enc.getMutatorX64()
+		eraser = enc.getEraserX64()
 	}
 	// append instructions for "IV" about encoder
 	shellcode = append(enc.buildJunkInst(false), shellcode...)
@@ -90,9 +100,14 @@ func (enc *Encoder) buildLoader(loader string, shellcode []byte) (string, []byte
 	// build loader context for template
 	ctx := loaderCtx{
 		MutatorStub: mutator,
+		EraserStub:  eraser,
 		KeyStub:     key,
 
-		BodySize:  len(body),
+		MutatorSize: len(mutator),
+		EraserSize:  len(eraser),
+		KeySize:     len(key),
+		BodySize:    len(body),
+
 		EraseBody: enc.opts.SelfErasing,
 	}
 	if enc.opts.SaveContext {
