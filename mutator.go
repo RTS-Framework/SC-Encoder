@@ -8,8 +8,8 @@ import (
 // just for prevent [import _ "embed"] :)
 var _ embed.FS
 
-// The role of the mutator is to mutate payload for
-// adjust(usually decrease) the entropy.
+// The role of the mutator is to mutate shellcode
+// for adjust(usually decrease) the entropy.
 var (
 	//go:embed mutator/dist/mutator_x86.bin
 	defaultMutatorX86 []byte
@@ -18,6 +18,7 @@ var (
 	defaultMutatorX64 []byte
 )
 
+// for setup custom mutator method.
 func (enc *Encoder) mutate(input, key []byte) []byte {
 	// reserved argument
 	_ = key
