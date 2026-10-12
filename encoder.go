@@ -53,7 +53,7 @@ type Options struct {
 
 	// erase loader instruction and shellcode after call it.
 	// if MinifyMode is enabled, it will be ignored.
-	EraseInst bool `toml:"erase_inst" json:"erase_inst"`
+	SelfErasing bool `toml:"self_erasing" json:"self_erasing"`
 
 	// disable iterator about decoder.
 	NoIterator bool `toml:"no_iterator" json:"no_iterator"`
@@ -85,6 +85,12 @@ type Options struct {
 	// specify the x64 mutator instruction.
 	MutatorX64 []byte `toml:"mutator_x64" json:"mutator_x64"`
 
+	// specify the x86 eraser instruction.
+	EraserX86 []byte `toml:"eraser_x86" json:"eraser_x86"`
+
+	// specify the x64 eraser instruction.
+	EraserX64 []byte `toml:"eraser_x64" json:"eraser_x64"`
+
 	// specify the x86 junk code templates.
 	JunkCodeX86 []string `toml:"junk_code_x86" json:"junk_code_x86"`
 
@@ -101,7 +107,6 @@ type Context struct {
 	NumIter int    `json:"num_iter"`
 	Decoder string `json:"decoder"`
 	Loader  string `json:"loader"`
-	Mutator string `json:"mutator"`
 }
 
 // NewEncoder is used to create a simple shellcode encoder.
@@ -167,6 +172,7 @@ func (enc *Encoder) Encode(shellcode []byte, arch int, opts *Options) (ctx *Cont
 	ctx = &Context{
 		Seed: seed,
 	}
+	enc.ctx = ctx
 	// encode the raw shellcode and add loader
 	output, err := enc.addLoader(shellcode)
 	if err != nil {
